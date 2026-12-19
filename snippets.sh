@@ -26,41 +26,6 @@ mkvtitles() {
 # iso fájl kibontása
 isoextract() { local i; for i in "$@"; do 7z x "$i" -o"${i%.iso}"; done; }
 
-# renames audio files that were demuxed with eac3to to a format that Dolby Media Producer understands
-# eac3to-val demuxolt wavok átnevezése úgy, hogy Dolby Media Producer kezelje
-renamewav() { local i; for i in "$@"; do rename 's/SL/Ls/; s/SR/Rs/; s/BL/Lrs/; s/BR/Rrs/' "$i"; done; }
-
-# uploading to sxcu
-# sxcu-ra képfeltöltés
-sxcu() {
-  local help site token f
-
-  help="Usage: sxcu [-s SITE] [-t TOKEN] URL [URL..]"
-
-  site=${SXCU_SITE:-sxcu.net}
-  token=$SXCU_TOKEN
-
-  while getopts ':hs:t:' OPTION; do
-    case "$OPTION" in
-      h) echo "$help"; return 0;;
-      s) site=$OPTARG;;
-      t) token=$OPTARG;;
-      *) echo "ERROR: Invalid option: -$OPTARG" >&2; return 1;;
-    esac
-  done
-
-  shift "$((OPTIND - 1))"
-
-  if [[ $# -eq 0 ]]; then
-    echo "$help"
-    return 1
-  fi
-
-  for f in "$@"; do
-    curl -fsS -F "image=@$f" -F "token=$token" -F "noembed=1" "https://$site/upload" | jq -r .url
-  done
-}
-
 # ffmpeg frissítés
 # updating ffmpeg
 update_ffmpeg() {
@@ -106,105 +71,6 @@ avsenc() {
   rm -r x264*mbtree
 }
 
-extract2.0() {
-  for i in "$@"; do
-    b=$(basename "$i")
-    ffmpeg -drc_scale 0 -i "$i" \
-    -filter_complex "channelsplit=channel_layout=5.1[FL][FR]" \
-    -c:a pcm_s24le -map "[FL]" "${b%.*}"_L.wav \
-    -c:a pcm_s24le -map "[FR]" "${b%.*}"_R.wav
-  done
-}
-
-extract5.1() {
-  for i in "$@"; do
-    b=$(basename "$i")
-    ffmpeg -drc_scale 0 -i "$i" \
-    -filter_complex "channelsplit=channel_layout=5.1[FL][FR][FC][LFE][BL][BR]" \
-    -c:a pcm_s24le -map "[FL]" "${b%.*}"_L.wav \
-    -c:a pcm_s24le -map "[FR]" "${b%.*}"_R.wav \
-    -c:a pcm_s24le -map "[FC]" "${b%.*}"_C.wav \
-    -c:a pcm_s24le -map "[LFE]" "${b%.*}"_LFE.wav \
-    -c:a pcm_s24le -map "[BL]" "${b%.*}"_Ls.wav \
-    -c:a pcm_s24le -map "[BR]" "${b%.*}"_Rs.wav
-  done
-}
-
-extract7.1() {
-  for i in "$@"; do
-    b=$(basename "$i")
-    ffmpeg -drc_scale 0 -i "$i" \
-    -filter_complex "channelsplit=channel_layout=7.1[FL][FR][FC][LFE][BL][BR][SL][SR]" \
-    -c:a pcm_s24le -map "[FL]" "${b%.*}"_L.wav \
-    -c:a pcm_s24le -map "[FR]" "${b%.*}"_R.wav \
-    -c:a pcm_s24le -map "[FC]" "${b%.*}"_C.wav \
-    -c:a pcm_s24le -map "[LFE]" "${b%.*}"_LFE.wav \
-    -c:a pcm_s24le -map "[SL]" "${b%.*}"_Ls.wav \
-    -c:a pcm_s24le -map "[SR]" "${b%.*}"_Rs.wav \
-    -c:a pcm_s24le -map "[BL]" "${b%.*}"_Lrs.wav \
-    -c:a pcm_s24le -map "[BR]" "${b%.*}"_Rrs.wav
-  done
-}
-
-# extracting links from a link pointing to a directory
-# mappára mutató linkből visszadja a fájlok linkjeit
-getlinks() {
-  local link auth proto auth_param
-
-  link=$1
-
-  if [[ $link == *://*:*@* ]]; then
-    auth=${link%%@*}
-    auth=${auth#*://}
-    proto=${link%%://*}
-    link=${link##*@}
-    link=$proto://$link
-  fi
-
-  if [[ -n "$auth" ]]; then
-    auth_param=("-auth=$auth")
-  fi
-
-  lynx "${auth_param[@]}" -hiddenlinks=ignore -listonly -nonumbers -dump "$link" | grep -Ev '\?|/$' | sed -r 's/ /%20/g'
-}
-
-# downloading with aria2c
-# több szálas letöltés aria2c-vel
-fastgrab() {
-  local url host http_code http_user http_passwd auth
-
-  url="$1"
-
-  host=${url#*//}
-  host=${host%%/*}
-
-  if [[ $host != *:*@* ]]; then
-    http_code=$(curl -s -I -o/dev/null -w '%{http_code}' "$url")
-
-    if [[ $http_code == 401 ]]; then
-      printf 'Username for %s: ' "$host"
-      read -r http_user
-      printf 'Password for %s: ' "$host"
-      read -rs http_passwd
-    fi
-  fi
-
-  auth=("--http-user=${http_user}" "--http-passwd=${http_passwd}")
-
-  local connections=128
-  aria2c -x "$connections" &>/dev/null
-  if [[ $? == 28 ]]; then
-    # Unmodified aria2c build, can't handle more than 16 connections
-    connections=16
-  fi
-
-  aria2c --auto-file-renaming=false --allow-overwrite=true --file-allocation=none -j "$connections" -x "$connections" -s "$connections" -Z "${auth[@]}" "$@"
-}
-fastgrabdir() {
-  # shellcheck disable=SC2046
-  fastgrab $(getlinks "$1")
-}
-
 # extracts chapters from input mpls files
 # kibontja a chaptereket a megadott input mpls fájlokból
 chapterextract() {
@@ -214,59 +80,6 @@ chapterextract() {
     mkvextract chapters chapter.mks -s > "${i%.*}.txt"
   done
   rm chapter.mks
-}
-
-# generates a 4x15 thumbnail image
-# egy 4x15-ös thumbnailt generál
-thumbnailgen() {
-  local tilex tiley width border images x b i c seconds interval framepos timestamp
-
-  tilex=4
-  tiley=15
-  width=1600
-  border=0
-  images=$(( tilex * tiley ))
-
-  mkdir -p thumb_temp
-
-  for x in "$@"; do
-    b=$(basename "$x")
-    printf '\r%s\n' "$b"
-    seconds=$(ffprobe "$x" -v quiet -print_format json -show_format | jq -r '.format.duration')
-    interval=$(bc <<< "scale=4; $seconds/($images+1)")
-    for i in $(seq -f '%03.0f' 1 "$images"); do
-      framepos=$(bc <<< "scale=4; $interval*$i")
-      timestamp=$(date -d"@$framepos" -u +%H\\:%M\\:%S)
-      ffmpeg -y -v quiet -ss "$framepos" -i "$x" -frames:v 1 -vf "scale=$(( width / tilex )):-1, drawtext=fontsize=14:box=1:boxcolor=black:boxborderw=3:fontcolor=white:x=8:y=H-th-8:text='${timestamp}'" "thumb_temp/$i.bmp"
-      (( c++ ))
-      printf '\rImages: %02d%% [%d/%d]' "$(bc <<< "$i*100/$images")" "$c" "$images"
-    done
-    montage thumb_temp/*bmp -tile "$tilex"x"$tiley" -geometry +"$border"+"$border" "${b%.*}_thumbnail.png"
-  done
-  printf '\n'
-  rm -rf thumb_temp
-}
-
-# generates 6 images for each source
-# 6 képet generál minden megadott forráshoz
-imagegen() {
-  local images x b i c seconds interval framepos
-
-  images=6
-
-  for x in "$@"; do
-    b=$(basename "$x")
-    printf '\r%s\n' "$b"
-    seconds=$(ffprobe "$x" -v quiet -print_format json -show_format | jq -r '.format.duration')
-    interval=$(bc <<< "scale=4; $seconds/($images+1)")
-    for i in $(seq -f '%03.0f' 1 "$images"); do
-      framepos=$(bc <<< "scale=4; $interval*$i")
-      ffmpeg -y -v quiet -ss "$framepos" -i "$x" -frames:v 1 "${b%.*}_$i.png"
-      (( c++ ))
-      printf '\rSaving images: %02d%% [%d/%d]' "$(bc <<< "$i*100/$images")" "$c" "$images"
-    done
-  done
-  printf '\n'
 }
 
 dvdtomkv() {
@@ -476,20 +289,6 @@ piprmall() {
   pip freeze | sed -r 's/\s*@.*//g' | xargs pip uninstall -y
 }
 
-winuptime() { uptime.exe | cut -c22-; }
-
-decode_challenge() {
-  curl -s 'https://integration.widevine.com/_/license_request' -H 'content-type: text/plain' --data-binary "${1:-$(cat)}" | tail +2 | jq
-}
-
-decode_license() {
-  curl -s 'https://integration.widevine.com/_/license_response' -H 'content-type: text/plain' --data-binary "${1:-$(cat)}" | tail +2 | jq
-}
-
-decode_pssh() {
-  curl -s 'https://integration.widevine.com/_/pssh_decode' -H 'content-type: text/plain' --data-binary "${1:-$(cat)}" | tail +2 | jq
-}
-
 cheatsh() {
   curl cheat.sh/"$1"
 }
@@ -567,25 +366,6 @@ rclonesrv() {
       rclone --drive-service-account-file "$f" --drive-stop-on-upload-limit "$@" && break 2
     done
   done
-}
-
-# run a command at a specified time
-# parancs futtatása egy megadott időben
-# example:
-# at 12:00 echo hello
-at() {
-  now=$(date +%s)
-  d=$(date +%s --date="$1")
-
-  if (( now > d )); then
-    d=$(date +%s --date="tomorrow $1")
-  fi
-
-  seconds=$(( d - now ))
-
-  echo "Running in ${seconds}s: ${*:2}"
-  sleep "$seconds"
-  "${@:2}"
 }
 
 # crop RPU on an existing DV or DV.HDR file

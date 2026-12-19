@@ -6,19 +6,16 @@ The snippets in this repository aim to be compatible with both bash and zsh.
 If this is not the case, or you have any suggestions, please open an issue.
 
 ## Requirements
-- aria2c
 - curl
 - dovi_tool
 - ffmpeg
 - ImageMagick
-- lynx
 - mediainfo
 - mktorrent
 - mkvtoolnix
 - pyenv
 - pygmentize
 - rclone
-- uptime.exe
 - x264.exe
 
 ## Installation
