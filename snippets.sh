@@ -46,17 +46,6 @@ avsenc() {
   rm -r x264*mbtree
 }
 
-# extracts chapters from input mpls files
-# kibontja a chaptereket a megadott input mpls fájlokból
-chapterextract() {
-  local i
-  for i in "$@"; do
-    mkvmerge -o chapter.mks -A -D -S -B -T -M --no-global-tags "$i"
-    mkvextract chapters chapter.mks -s > "${i%.*}.txt"
-  done
-  rm chapter.mks
-}
-
 update_p10k() {
   # shellcheck disable=SC2154
   if [[ -n "$__p9k_root_dir" ]]; then

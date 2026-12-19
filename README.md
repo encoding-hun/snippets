@@ -7,7 +7,6 @@ If this is not the case, or you have any suggestions, please open an issue.
 
 ## Requirements
 - curl
-- mkvtoolnix
 - pyenv
 - pygmentize
 - rclone
