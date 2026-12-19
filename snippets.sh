@@ -12,17 +12,6 @@ update_snippets() {
   fi
 }
 
-# ffmpeg frissítés
-# updating ffmpeg
-update_ffmpeg() {
-  local url='https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz'
-  if [[ $1 != -l && $1 != --local && $(sudo -n -l sh) ]]; then
-    curl -#L "$url" | sudo tar --no-same-owner -C /usr/local/bin -xvJf - --strip 2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe'
-  else
-    curl -#L "$url" | tar -C ~/.local/bin -xvJf - --strip 2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe'
-  fi
-}
-
 # AviSynth 2pass encode, the avs script can be written right in the command. The snippet contains settings, you only have to specify settings that you want to overwrite
 # AviSynthes 2pass encode, az avs script magába a parancsba írható. A snippetben benne vannak a beállítások, csak azokat az opciókat kell megadni, amiket szeretnénk felülírni
 # avsenc 'FFMS2("[source]").AutoResize("480")' --bitrate 1800 -- *mkv
@@ -66,58 +55,6 @@ chapterextract() {
     mkvextract chapters chapter.mks -s > "${i%.*}.txt"
   done
   rm chapter.mks
-}
-
-dvdtomkv() {
-  local help mode x i
-
-  help=$(cat <<'EOF'
-Usage: dvdtomkv -m [mode] [input(s)]
-  inputs can be both folders or ISO files.
-
-Options:
-
-  -m [mode]      Sets mode. [series/movie]
-                 In series mode the first title of each source (which is all the episodes in one)
-                 will be skipped. In movie mode all titles of all sources will be remuxed.
-                 (default: series)
-
-Examples:
-
-  dvdtomkv DVD1 DVD2
-  dvdtomkv *.iso
-EOF
-  )
-
-  while getopts ':hm:' OPTION; do
-    case "$OPTION" in
-      h) echo "$help"; return 0;;
-      m) mode=$OPTARG;;
-      *) echo "ERROR: Invalid option: -$OPTARG" >&2; return 1;;
-    esac
-  done
-
-  shift "$((OPTIND - 1))"
-
-  if [[ $mode == series ]]; then dvdmode='1'
-  elif [[ $mode == movie ]]; then dvdmode='0'
-  else echo "ERROR: Unsupported DVD mode." >&2; return 1
-  fi
-
-  for x in "$@"; do
-    mkdir -p out/"$x"
-    if [[ $x == *.iso ]]; then
-      title_number=$(makemkvcon info iso:"$x" | grep -c -E 'Title #.*was added')
-      for i in $(seq "$dvdmode" "$(( title_number - 1 ))"); do
-        makemkvcon mkv iso:"$x" "$i" out/"$x"
-      done
-    else
-      title_number=$(makemkvcon info iso:"$x" | grep -c -E 'Title #.*was added')
-      for i in $(seq "$dvdmode" "$(( title_number - 1 ))"); do
-        makemkvcon mkv file:"$x" "$i" out/"$x"
-      done
-    fi
-  done
 }
 
 update_p10k() {
@@ -283,102 +220,6 @@ rclonesrv() {
       rclone --drive-service-account-file "$f" --drive-stop-on-upload-limit "$@" && break 2
     done
   done
-}
-
-# crop RPU on an existing DV or DV.HDR file
-# RPU cropolása meglévő DV vagy DV.HDR fájlon
-# example: dvcrop dvhdr.mkv
-dvcrop() {
-  if [[ $# -lt 1 ]]; then
-    echo "ERROR: Not enough arguments" >&2
-    echo "Usage: dvcrop input.mkv [output.mkv]" >&2
-    return 1
-  fi
-
-  if [[ $# -gt 2 ]]; then
-    echo "ERROR: Too many arguments" >&2
-    echo "Usage: dvcrop input.mkv [output.mkv]" >&2
-    return 1
-  fi
-
-  ffmpeg -i "$1" -map 0:v:0 -c:v copy -bsf:v hevc_mp4toannexb -f hevc - | "$dovi_tool" "${args[@]}" -m 0 extract-rpu - -o temp_dv_cropped.bin
-  mkvextract tracks "$1" 0:temp_dv.hevc
-  dovi_tool demux temp_dv.hevc -b temp_hdr.hevc
-  "$dovi_tool" inject-rpu -i temp_hdr.hevc --rpu-in temp_dv.bin -o temp_dv_cropped.hevc
-  output=${2:-${1%.mkv}.cropped}
-  output=${output%.mkv}
-  language=$(mkvmerge -F json --identify "$1" | jq -r '.tracks[0].properties.language')
-  mkvmerge -o "$output".mkv --title "$output" --language 0:"$language" temp_dv_cropped.hevc -D "$1"
-  rm temp_dv* temp_hdr*
-}
-
-# merging DV and HDR into a single stream
-# DV és HDR merge-dzselése egy streambe
-# example: dvmerge dv.mkv hdr.mkv
-dvmerge() {
-  local args=()
-  local crop=0
-
-  if [[ $1 == -c || $1 == --crop ]]; then
-    args+=(--crop)
-    crop=1
-    shift
-  fi
-
-  dovi_tool=$(command -v dovi_tool.exe || command -v dovi_tool)
-  if [[ -z "$dovi_tool" ]]; then
-    echo "ERROR: dovi_tool not found" >&2
-    return 1
-  fi
-
-  if [[ $# -lt 2 ]]; then
-    echo "ERROR: Not enough arguments" >&2
-    echo "Usage: dvmerge dv.mkv hdr.mkv [dv.hdr.mkv]" >&2
-    return 1
-  fi
-
-  if [[ $# -gt 3 ]]; then
-    echo "ERROR: Too many arguments" >&2
-    echo "Usage: dvmerge dv.mkv hdr.mkv [dv.hdr.mkv]" >&2
-    return 1
-  fi
-
-  dv_res=$(mediainfo --Output=JSON "$1" | jq  -r '[.media.track[] | select(.["@type"] == "Video")][0] | "\(.Width)x\(.Height)"')
-  hdr_res=$(mediainfo --Output=JSON "$2" | jq  -r '[.media.track[] | select(.["@type"] == "Video")][0] | "\(.Width)x\(.Height)"')
-
-  if [[ "$dv_res" != "$hdr_res" ]] && ! (( crop )); then
-    echo "ERROR: Resolutions are different (DV: $dv_res, HDR: $hdr_res), cannot merge." >&2
-    return 1
-  fi
-
-  ffmpeg -i "$1" -map 0:v:0 -c:v copy -bsf:v hevc_mp4toannexb -f hevc - | "$dovi_tool" "${args[@]}" -m 3 extract-rpu - -o temp_dv.bin
-  mkvextract tracks "$2" 0:temp_hdr.hevc
-  "$dovi_tool" inject-rpu -i temp_hdr.hevc --rpu-in temp_dv.bin -o temp_dv.hevc
-  output=${3:-$(basename "${1%.*}" | sed 's/DV/DV.HDR/; s/DoVi/DoVi.HDR/')}
-  output=${output%.mkv}
-  language=$(mkvmerge -F json --identify "$1" | jq -r '.tracks[0].properties.language')
-  mkvmerge -o "$output".mkv --title "$output" --language 0:"$language" temp_dv.hevc -D "$1"
-  rm temp_dv* temp_hdr*
-}
-
-# hdr10plus_tool frissítés
-# updating hdr10plus_tool
-update_hdr10plus_tool() {
-  architecture=$(uname -m)
-  url=$(curl -s https://api.github.com/repos/quietvoid/hdr10plus_tool/releases/latest | jq -r '.assets[] | .browser_download_url | select(endswith("'$architecture'-unknown-linux-musl.tar.gz"))') &&
-  curl -sL "$url" | gzip -d | sudo tar --no-same-owner -C /usr/local/bin -xf - &&
-  echo Update successful
-  hdr10plus_tool --version
-}
-
-# dovi_tool frissítés
-# updating dovi_tool
-update_dovi_tool() {
-  architecture=$(uname -m)
-  url=$(curl -s https://api.github.com/repos/quietvoid/dovi_tool/releases/latest | jq -r '.assets[] | .browser_download_url | select(endswith("'$architecture'-unknown-linux-musl.tar.gz"))') &&
-  curl -sL "$url" | gzip -d | sudo tar --no-same-owner -C /usr/local/bin -xf - &&
-  echo Update successful
-  dovi_tool --version
 }
 
 # edit a YAML file

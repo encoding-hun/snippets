@@ -7,9 +7,6 @@ If this is not the case, or you have any suggestions, please open an issue.
 
 ## Requirements
 - curl
-- dovi_tool
-- ffmpeg
-- mediainfo
 - mkvtoolnix
 - pyenv
 - pygmentize
