@@ -11,7 +11,6 @@ If this is not the case, or you have any suggestions, please open an issue.
 - ffmpeg
 - ImageMagick
 - mediainfo
-- mktorrent
 - mkvtoolnix
 - pyenv
 - pygmentize

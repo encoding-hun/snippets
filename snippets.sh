@@ -144,25 +144,6 @@ update_p10k() {
   fi
 }
 
-# downloads dub links from list.txt
-# szinkronok letöltése list.txt-ből
-grabdub() { wget -i "$1" -P out -q --show-progress --trust-server-names --content-disposition --load-cookies "$2"; }
-
-# uploads files to envs.sh
-# fájlok feltöltése envs.sh-re
-envs() {
-  local i b
-  if (( $# == 0 )); then
-    curl -s -F "file=@-" "https://envs.sh"
-  else
-    for i in "$@"; do
-      b=$(basename "$i")
-      printf '%s: ' "$b"
-      curl -s -F "file=@${i}" "https://envs.sh"
-    done
-  fi
-}
-
 ovpnto() {
   local i b
   if (( $# == 0 )); then
@@ -289,10 +270,6 @@ piprmall() {
   pip freeze | sed -r 's/\s*@.*//g' | xargs pip uninstall -y
 }
 
-cheatsh() {
-  curl cheat.sh/"$1"
-}
-
 scat() {
   pygmentize -O style=native "$@"
 }
@@ -312,53 +289,7 @@ showfunc() {
   printf '%s\n' "$body" | sed -r 's/\t/    /g; s/    /  /g' | scat -l sh
 }
 
-getranges() {
-  local start
-  local end
-
-  while read -r num; do
-    if [[ -z "$start" ]]; then
-      start="$num"
-    elif [[ -z "$end" ]] || (( num == end + 1 )); then
-      end="$num"
-    else
-      printf '%d %d\n' "$start" "$end"
-      start="$num"
-      end=""
-    fi
-  done
-
-  if [[ -n "$start" ]] && [[ -n "$end" ]]; then
-    printf '%d %d\n' "$start" "$end"
-  fi
-}
-
 crushpng() { oxipng --strip safe -i 0 "$@"; }
-
-fixbranch() {
-  git branch -m master main
-  git fetch origin
-  git branch -u origin/main main
-  git remote set-head origin -a
-}
-
-# create a torrent using mktorrent or pmktorrent
-# torrent készítése mktorrent vagy pmktorrent-tel
-createtorrent() {
-  local i
-  for i in "$@"; do
-    if command -v mktorrent > /dev/null 2>&1; then
-      mktorrent -l 24 "$i"
-    else
-      if command -v pmktorrent > /dev/null 2>&1; then
-        pmktorrent -l 24 "$i"
-      else
-        echo "Error: Neither mktorrent nor pmktorrent found. Cannot create a torrent." >&2
-        return 1
-      fi
-    fi
-  done
-}
 
 rclonesrv() {
   while true; do
@@ -611,12 +542,6 @@ update_windscribe_proxy() {
   fi
 
   echo Successfully updated to $(windscribe-proxy -version)
-}
-
-# show ip address
-# ip cím kiírása
-myip() {
-  curl -s ipinfo.io/json | jq
 }
 
 # fix env variable after sudo su login
