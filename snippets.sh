@@ -12,20 +12,6 @@ update_snippets() {
   fi
 }
 
-# renames mkv title to the filename
-# mkv fájlok címét a fájlnévre írja át
-mkvtitles() {
-  local i b
-  for i in "$@"; do
-    b=$(basename "$i")
-    mkvpropedit "$i" -e info -s "title=${b%.mkv}"
-  done
-}
-
-# extracting iso file
-# iso fájl kibontása
-isoextract() { local i; for i in "$@"; do 7z x "$i" -o"${i%.iso}"; done; }
-
 # ffmpeg frissítés
 # updating ffmpeg
 update_ffmpeg() {
@@ -373,17 +359,6 @@ dvmerge() {
   language=$(mkvmerge -F json --identify "$1" | jq -r '.tracks[0].properties.language')
   mkvmerge -o "$output".mkv --title "$output" --language 0:"$language" temp_dv.hevc -D "$1"
   rm temp_dv* temp_hdr*
-}
-
-createicon() {
-  mkdir icon_temp
-  for i in "$@"; do
-    for r in 16 20 24 32 40 48 64 72 96 128 256; do
-      convert "$i" -resize "$r"x"$r" icon_temp/"$r".png
-    done
-    convert icon_temp/16.png icon_temp/20.png icon_temp/24.png icon_temp/32.png icon_temp/40.png icon_temp/48.png icon_temp/64.png icon_temp/72.png icon_temp/96.png icon_temp/128.png icon_temp/256.png "${i%.*}.ico"
-  done
-  rm -rf icon_temp
 }
 
 # hdr10plus_tool frissítés

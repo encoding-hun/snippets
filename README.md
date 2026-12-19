@@ -9,7 +9,6 @@ If this is not the case, or you have any suggestions, please open an issue.
 - curl
 - dovi_tool
 - ffmpeg
-- ImageMagick
 - mediainfo
 - mkvtoolnix
 - pyenv
