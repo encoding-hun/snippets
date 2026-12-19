@@ -67,19 +67,6 @@ update_p10k() {
   fi
 }
 
-ovpnto() {
-  local i b
-  if (( $# == 0 )); then
-    curl -s -4 -F "fileToUpload=@-" -F "output=plain" -F "expire=1209600" -F "maxhits=0" https://up.ovpn.to/upload | sed -n '5,5p' | awk -v N=3 '{print $N}'
-  else
-    for i in "$@"; do
-      b=$(basename "$i")
-      printf '%s: ' "$b"
-      curl -s -4 -F "fileToUpload=@$i" -F "output=plain" -F "expire=1209600" -F "maxhits=0" https://up.ovpn.to/upload | sed -n '5,5p' | awk -v N=3 '{print $N}'
-    done
-  fi
-}
-
 # install / update pip, setuptools and wheel to the latest version
 # pip, setuptools és wheel telepítése / frissítése a legújabb verzióra
 update_pip() {
