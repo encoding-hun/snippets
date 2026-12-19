@@ -7,7 +7,6 @@ If this is not the case, or you have any suggestions, please open an issue.
 
 ## Requirements
 - aria2c
-- compare2.exe
 - curl
 - dovi_tool
 - ffmpeg
@@ -16,12 +15,9 @@ If this is not the case, or you have any suggestions, please open an issue.
 - mediainfo
 - mktorrent
 - mkvtoolnix
-- parallel
 - pyenv
 - pygmentize
-- qaac64.exe
 - rclone
-- sox
 - uptime.exe
 - x264.exe
 
